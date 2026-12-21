@@ -1,0 +1,19 @@
+[Unit]
+Description=Local Photo Frame GPIO Buttons
+After=photo-frame@%i.service
+Wants=photo-frame@%i.service
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=%h/photo-frame
+Environment=FRAME_APP_URL=http://127.0.0.1:7100
+ExecStart=/usr/bin/python3 hardware/gpio_buttons.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

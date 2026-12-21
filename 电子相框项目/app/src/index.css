@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 25% 98%;
+    --foreground: 216 32% 17%;
+    --card: 0 0% 100%;
+    --card-foreground: 216 32% 17%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 216 32% 17%;
+    --primary: 201 77% 43%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 204 35% 94%;
+    --secondary-foreground: 207 65% 32%;
+    --muted: 210 25% 95%;
+    --muted-foreground: 215 15% 46%;
+    --accent: 199 60% 94%;
+    --accent-foreground: 204 80% 34%;
+    --destructive: 4 72% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 213 23% 88%;
+    --input: 213 23% 85%;
+    --ring: 201 77% 43%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, a, input {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible, a:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+}

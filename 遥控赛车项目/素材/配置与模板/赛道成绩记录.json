@@ -1,0 +1,17 @@
+{
+  "schema": "espnow-race-scorebook-v1",
+  "track_name": "示例绕桩赛道",
+  "car_id": "CAR-01",
+  "results": [],
+  "record_fields": [
+    "date",
+    "firmware_commit",
+    "battery_start_v",
+    "speed_level",
+    "run_type",
+    "elapsed_ms",
+    "cone_hits",
+    "failsafe_events",
+    "notes"
+  ]
+}

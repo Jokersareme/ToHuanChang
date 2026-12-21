@@ -1,0 +1,39 @@
+// Lets the picture frame switch Syncthing on and off -- and nothing else.
+//
+// The settings page offers Syncthing as a way of getting photographs onto the
+// frame: installing it, running it at boot, stopping it again. All three need
+// root, and the frame has no route to root at all (its unit sets
+// NoNewPrivileges=yes, so sudo would not help even if it were a good idea).
+//
+// So the root part lives in two fixed units -- picframe3-syncthing-on@ and
+// picframe3-syncthing-off@ -- whose text is ours and which take no argument
+// but the user name, and this rule lets exactly one user start exactly those
+// two instances.
+//
+// Deliberately not Syncthing's own syncthing@<user>.service: the frame only
+// asks whether it is running, which needs no permission. And on a frame
+// without Syncthing installed that name has no unit file, in which case
+// systemd lets whoever may start it create a *transient* unit of that name
+// with a command of their own, as root. A rule must only ever name units
+// whose files picframe3 itself has written.
+//
+// Everything else -- which folder is synced, who it is shared with, where
+// Syncthing's own web interface listens -- happens over Syncthing's API as
+// the ordinary user and needs no permission from anybody.
+//
+// Installed by 'picframe3 setup' as
+// /etc/polkit-1/rules.d/60-picframe3-syncthing.rules with @USER@ replaced.
+polkit.addRule(function (action, subject) {
+    if (subject.user !== "@USER@") {
+        return undefined;
+    }
+    if (action.id !== "org.freedesktop.systemd1.manage-units") {
+        return undefined;
+    }
+    var unit = action.lookup("unit");
+    if (unit === "picframe3-syncthing-on@@USER@.service" ||
+        unit === "picframe3-syncthing-off@@USER@.service") {
+        return polkit.Result.YES;
+    }
+    return undefined;
+});

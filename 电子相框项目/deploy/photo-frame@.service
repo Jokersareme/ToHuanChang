@@ -1,0 +1,20 @@
+[Unit]
+Description=Local Photo Frame Web Application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=%h/photo-frame/app
+Environment=NODE_ENV=production
+EnvironmentFile=-%h/photo-frame/app/.env
+ExecStart=/usr/bin/node server/index.mjs --production --host 0.0.0.0 --port 7100
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

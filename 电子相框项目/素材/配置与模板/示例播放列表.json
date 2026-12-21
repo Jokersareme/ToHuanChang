@@ -1,0 +1,15 @@
+{
+  "schema": "diy-photo-frame-playlist-v1",
+  "name": "示例：精选测试照片",
+  "interval_seconds": 10,
+  "order": "sequential",
+  "fit": "auto",
+  "items": [
+    "测试相册/01_山湖日出_横图.jpg",
+    "测试相册/02_海边灯塔_横图.jpg",
+    "测试相册/03_城市夜景_横图.jpg",
+    "测试相册/04_热气球_竖图.jpg",
+    "测试相册/05_森林小径_竖图.jpg"
+  ],
+  "notes": "这是本项目相册管理扩展的自定义示例，不是 picframe3 原生配置。路径使用 UTF-8 相对路径。"
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "file": "01_山湖日出_横图.jpg",
+    "width": 1920,
+    "height": 1200,
+    "purpose": "横图、天空渐变、湖面细节",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "02_海边灯塔_横图.jpg",
+    "width": 1920,
+    "height": 1200,
+    "purpose": "横图、高光与海面",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "03_城市夜景_横图.jpg",
+    "width": 1920,
+    "height": 1200,
+    "purpose": "暗部、窗灯与对比度",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "04_热气球_竖图.jpg",
+    "width": 1200,
+    "height": 1600,
+    "purpose": "竖图、旋转与适应／填充",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "05_森林小径_竖图.jpg",
+    "width": 1200,
+    "height": 1600,
+    "purpose": "竖图、绿色层次",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "06_几何花园_EXIF旋转测试.jpg",
+    "width": 1600,
+    "height": 1200,
+    "purpose": "EXIF Orientation=6，应自动顺时针校正",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "07_色彩校准.jpg",
+    "width": 1920,
+    "height": 1200,
+    "purpose": "色彩、饱和度与灰阶",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "08_分辨率与构图.png",
+    "width": 1920,
+    "height": 1200,
+    "purpose": "100px 网格、圆与边缘裁切",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "09_灰阶与对比度.jpg",
+    "width": 1920,
+    "height": 1200,
+    "purpose": "16 级灰阶与连续渐变",
+    "original": "程序生成的原创测试插画"
+  },
+  {
+    "file": "10_竖幅比例测试.jpg",
+    "width": 1200,
+    "height": 1600,
+    "purpose": "竖幅比例、人物轮廓与标尺",
+    "original": "程序生成的原创测试插画"
+  }
+]

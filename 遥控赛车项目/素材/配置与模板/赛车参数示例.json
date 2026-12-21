@@ -1,0 +1,35 @@
+{
+  "schema": "espnow-race-config-v1",
+  "radio": {
+    "channel": 1,
+    "control_hz": 50,
+    "telemetry_hz": 10,
+    "receiver_mac": "烧录前填写车端 STA MAC"
+  },
+  "safety": {
+    "packet_timeout_ms": 300,
+    "arm_on_boot": false,
+    "voltage_warn_v": 6.8,
+    "voltage_stop_v": 6.4,
+    "threshold_hold_ms": 2000
+  },
+  "joystick": {
+    "deadzone_percent": 8,
+    "expo_percent": 20,
+    "center_x": null,
+    "center_y": null,
+    "min_x": null,
+    "max_x": null,
+    "min_y": null,
+    "max_y": null
+  },
+  "speed_levels_pwm_percent": [35, 55, 75, 100],
+  "motor": {
+    "left_trim": 1.0,
+    "right_trim": 1.0,
+    "pwm_frequency_hz": 18000,
+    "reverse_delay_ms": 80,
+    "supply_voltage": 6.0
+  },
+  "notes": "这是固件配置起点，不是已校准参数。MAC、摇杆、电池采样和左右电机修正必须实测后填写。"
+}
