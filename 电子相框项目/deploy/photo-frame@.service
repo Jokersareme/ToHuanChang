@@ -6,10 +6,10 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=%i
-WorkingDirectory=%h/photo-frame/app
+WorkingDirectory=/home/%i/photo-frame/app
 Environment=NODE_ENV=production
-EnvironmentFile=-%h/photo-frame/app/.env
-ExecStart=/usr/bin/node server/index.mjs --production --host 0.0.0.0 --port 7100
+EnvironmentFile=-/home/%i/photo-frame/app/.env
+ExecStart=/usr/bin/node server/index.mjs --production
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

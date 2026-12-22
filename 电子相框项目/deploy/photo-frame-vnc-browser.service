@@ -1,0 +1,32 @@
+[Unit]
+Description=Photo Frame Chromium on Xvfb :99
+After=photo-frame-vnc.service photo-frame@__FRAME_USER__.service
+Requires=photo-frame-vnc.service
+
+[Service]
+Type=simple
+User=__FRAME_USER__
+Environment=DISPLAY=:99
+Environment=HOME=__HOME_DIR__
+EnvironmentFile=-__APP_DIR__/.env
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do [ -S /tmp/.X11-unix/X99 ] && exit 0; sleep 0.5; done; exit 1'
+ExecStart=/bin/sh -c 'exec __CHROMIUM_BIN__ \
+  --kiosk \
+  --touch-events=enabled \
+  --overscroll-history-navigation=0 \
+  --no-first-run \
+  --noerrdialogs \
+  --disable-infobars \
+  --disable-session-crashed-bubble \
+  --disable-features=Translate \
+  --disable-gpu \
+  --autoplay-policy=no-user-gesture-required \
+  --disk-cache-size=8388608 \
+  --user-data-dir=__HOME_DIR__/.cache/photo-frame-chromium \
+  "${FRAME_DISPLAY_URL:-http://127.0.0.1:${PORT:-7100}/display}"'
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

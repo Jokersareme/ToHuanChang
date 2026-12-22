@@ -3,6 +3,7 @@ import path from 'node:path'
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs/promises'
 import sharp from 'sharp'
+import { MUSIC_TYPES, hasAudioSignature } from './music.mjs'
 
 const FORMATS = new Map([
   ['jpeg', ['jpg', 'image/jpeg']],
@@ -10,6 +11,8 @@ const FORMATS = new Map([
   ['webp', ['webp', 'image/webp']],
   ['gif', ['gif', 'image/gif']],
 ])
+
+const FORBIDDEN_FILE_EXTENSIONS = new Set(['.exe', '.bat', '.cmd', '.com', '.msi', '.ps1', '.sh', '.scr', '.dll', '.lnk', '.vbs', '.jar'])
 
 export function cleanAlbumName(value) {
   const name = String(value || '').trim()
@@ -34,6 +37,15 @@ function initialDatabase() {
     version: 1,
     albums: ['家庭', '旅行', '收藏', '测试相册'],
     photos: [],
+    files: [],
+    musicTracks: [],
+    music: {
+      order: 'sequential',
+      isPlaying: false,
+      currentTrackId: null,
+      volume: 60,
+      updatedAt: new Date().toISOString(),
+    },
     playback: {
       selectedIds: [],
       order: 'sequential',
@@ -57,6 +69,8 @@ export class PhotoStore extends EventEmitter {
   async init() {
     await Promise.all([
       fs.mkdir(this.config.photoRoot, { recursive: true }),
+      fs.mkdir(this.config.fileRoot, { recursive: true }),
+      fs.mkdir(this.config.musicDir, { recursive: true }),
       fs.mkdir(this.config.trashDir, { recursive: true }),
       fs.mkdir(this.config.thumbDir, { recursive: true }),
       fs.mkdir(this.config.tempDir, { recursive: true }),
@@ -66,6 +80,9 @@ export class PhotoStore extends EventEmitter {
       const saved = JSON.parse(await fs.readFile(this.config.dbPath, 'utf8'))
       if (saved.version !== 1 || !Array.isArray(saved.photos)) throw new Error('不支持的数据版本')
       this.db = { ...initialDatabase(), ...saved }
+      this.db.files = Array.isArray(this.db.files) ? this.db.files : []
+      this.db.musicTracks = Array.isArray(this.db.musicTracks) ? this.db.musicTracks : []
+      this.db.music = { ...initialDatabase().music, ...(saved.music || {}) }
       this.db.playback = { ...initialDatabase().playback, ...saved.playback }
     } catch (error) {
       if (error.code !== 'ENOENT') {
@@ -213,6 +230,213 @@ export class PhotoStore extends EventEmitter {
     await fs.unlink(path.join(this.config.thumbDir, `${id}.jpg`)).catch(() => {})
     this.db.photos = this.db.photos.filter((item) => item.id !== id)
     await this.persist()
+  }
+
+  filePath(item) {
+    return path.join(this.config.fileRoot, item.album, item.storedName)
+  }
+
+  activeFiles() {
+    return this.db.files.filter((item) => !item.deletedAt)
+  }
+
+  deletedFiles() {
+    return this.db.files.filter((item) => item.deletedAt)
+  }
+
+  getFile(id, includeDeleted = false) {
+    const item = this.db.files.find((entry) => entry.id === id)
+    if (!item || (!includeDeleted && item.deletedAt)) {
+      throw Object.assign(new Error('文件不存在或已在回收站中'), { status: 404 })
+    }
+    return item
+  }
+
+  async importBinaryFile(sourcePath, originalName, albumName, { move = false, mime = 'application/octet-stream', maxBytes = 200 * 1024 * 1024 } = {}) {
+    const album = cleanAlbumName(albumName)
+    const label = String(originalName || '文件').slice(0, 240)
+    if (FORBIDDEN_FILE_EXTENSIONS.has(path.extname(label).toLowerCase())) {
+      throw Object.assign(new Error('出于安全原因不支持上传可执行或脚本文件'), { status: 415 })
+    }
+    const stat = await fs.stat(sourcePath)
+    if (!stat.size) throw Object.assign(new Error('空文件已跳过'), { status: 400 })
+    if (stat.size > maxBytes) {
+      throw Object.assign(new Error(`文件超过单文件 ${Math.round(maxBytes / 1024 / 1024)}MB 上限`), { status: 413 })
+    }
+
+    const rawExt = path.extname(label).toLowerCase()
+    const extension = /^\.[a-z0-9]{1,10}$/.test(rawExt) ? rawExt : '.bin'
+    const id = randomUUID()
+    const storedName = `${Date.now()}-${id.slice(0, 8)}${extension}`
+    const target = path.join(this.config.fileRoot, album, storedName)
+    await fs.mkdir(path.dirname(target), { recursive: true })
+    try {
+      if (move) await moveFile(sourcePath, target)
+      else await fs.copyFile(sourcePath, target, fs.constants.COPYFILE_EXCL)
+    } catch (error) {
+      await fs.unlink(target).catch(() => {})
+      throw error
+    }
+
+    const item = {
+      id,
+      originalName: label,
+      storedName,
+      album,
+      size: stat.size,
+      mime: String(mime || 'application/octet-stream').slice(0, 120),
+      kind: 'file',
+      createdAt: new Date().toISOString(),
+      deletedAt: null,
+      trashName: null,
+    }
+    this.db.files.push(item)
+    if (!this.db.albums.includes(album)) this.db.albums.push(album)
+    await this.persist()
+    return item
+  }
+
+  async trashFile(id) {
+    const item = this.getFile(id)
+    const trashName = `${item.id}-${item.storedName}`
+    await moveFile(this.filePath(item), path.join(this.config.trashDir, trashName))
+    item.deletedAt = new Date().toISOString()
+    item.trashName = trashName
+    await this.persist()
+    return item
+  }
+
+  async restoreFile(id) {
+    const item = this.getFile(id, true)
+    if (!item.deletedAt || !item.trashName) throw Object.assign(new Error('文件不在回收站中'), { status: 409 })
+    const albumDirectory = path.join(this.config.fileRoot, item.album)
+    await fs.mkdir(albumDirectory, { recursive: true })
+    let target = path.join(albumDirectory, item.storedName)
+    try {
+      await fs.access(target)
+      item.storedName = `${Date.now()}-${randomUUID().slice(0, 8)}${path.extname(item.storedName)}`
+      target = path.join(albumDirectory, item.storedName)
+    } catch {
+      // Original destination is available.
+    }
+    await moveFile(path.join(this.config.trashDir, item.trashName), target)
+    item.deletedAt = null
+    item.trashName = null
+    await this.persist()
+    return item
+  }
+
+  async purgeFile(id) {
+    const item = this.getFile(id, true)
+    if (!item.deletedAt || !item.trashName) throw Object.assign(new Error('只能永久删除回收站中的文件'), { status: 409 })
+    await fs.unlink(path.join(this.config.trashDir, item.trashName))
+    this.db.files = this.db.files.filter((entry) => entry.id !== id)
+    await this.persist()
+  }
+
+  musicTrackPath(track) {
+    return path.join(this.config.musicDir, track.storedName)
+  }
+
+  getMusicTrack(id) {
+    const track = this.db.musicTracks.find((entry) => entry.id === id)
+    if (!track) throw Object.assign(new Error('音乐不存在'), { status: 404 })
+    return track
+  }
+
+  async importMusicTrack(sourcePath, originalName, { move = false } = {}) {
+    const label = String(originalName || '音乐').slice(0, 240)
+    const ext = path.extname(label).toLowerCase()
+    const mimeType = MUSIC_TYPES.get(ext)
+    if (!mimeType) {
+      throw Object.assign(new Error('仅支持 MP3、M4A、AAC、FLAC、WAV、OGG、OPUS 音频文件'), { status: 415 })
+    }
+    const stat = await fs.stat(sourcePath)
+    if (!stat.size) throw Object.assign(new Error('空音频文件已跳过'), { status: 400 })
+    const maxMb = this.config.maxMusicMb || 50
+    if (stat.size > maxMb * 1024 * 1024) {
+      throw Object.assign(new Error(`音乐超过单文件 ${maxMb}MB 上限`), { status: 413 })
+    }
+
+    const handle = await fs.open(sourcePath, 'r')
+    let head
+    try {
+      const buffer = Buffer.alloc(32)
+      const { bytesRead } = await handle.read(buffer, 0, 32, 0)
+      head = buffer.subarray(0, bytesRead)
+    } finally {
+      await handle.close()
+    }
+    if (!hasAudioSignature(head, ext)) {
+      throw Object.assign(new Error('文件内容与音频格式不符或文件已损坏'), { status: 415 })
+    }
+
+    const id = randomUUID()
+    const storedName = `${Date.now()}-${id.slice(0, 8)}${ext}`
+    const target = path.join(this.config.musicDir, storedName)
+    await fs.mkdir(this.config.musicDir, { recursive: true })
+    try {
+      if (move) await moveFile(sourcePath, target)
+      else await fs.copyFile(sourcePath, target, fs.constants.COPYFILE_EXCL)
+    } catch (error) {
+      await fs.unlink(target).catch(() => {})
+      throw error
+    }
+
+    const title = (path.basename(label, ext) || label).trim().slice(0, 160) || '未命名音乐'
+    const track = {
+      id,
+      title,
+      originalName: label,
+      storedName,
+      size: stat.size,
+      mime: mimeType,
+      duration: null,
+      createdAt: new Date().toISOString(),
+    }
+    this.db.musicTracks.push(track)
+    if (!this.db.music.currentTrackId) this.db.music.currentTrackId = id
+    await this.persist()
+    return track
+  }
+
+  async updateMusicTrack(id, patch = {}) {
+    const track = this.getMusicTrack(id)
+    if (patch.title !== undefined) {
+      const title = String(patch.title || '').trim()
+      if (!title || title.length > 160) throw Object.assign(new Error('音乐标题须为 1～160 个字符'), { status: 400 })
+      track.title = title
+    }
+    if (patch.duration !== undefined) {
+      const duration = patch.duration === null ? null : Number(patch.duration)
+      if (duration !== null && (!Number.isFinite(duration) || duration <= 0 || duration > 86400)) {
+        throw Object.assign(new Error('音乐时长无效'), { status: 400 })
+      }
+      track.duration = duration === null ? null : Math.round(duration * 10) / 10
+    }
+    await this.persist()
+    return track
+  }
+
+  async deleteMusicTrack(id) {
+    const track = this.getMusicTrack(id)
+    const oldIndex = this.db.musicTracks.findIndex((entry) => entry.id === id)
+    await fs.unlink(this.musicTrackPath(track)).catch((error) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    this.db.musicTracks = this.db.musicTracks.filter((entry) => entry.id !== id)
+    const music = this.db.music
+    if (music.currentTrackId === id) {
+      if (!this.db.musicTracks.length) {
+        music.currentTrackId = null
+        music.isPlaying = false
+      } else {
+        music.currentTrackId = this.db.musicTracks[Math.min(oldIndex, this.db.musicTracks.length - 1)].id
+      }
+    }
+    music.updatedAt = new Date().toISOString()
+    await this.persist()
+    return music
   }
 
   async seedSamples() {

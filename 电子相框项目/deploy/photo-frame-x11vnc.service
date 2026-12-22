@@ -1,0 +1,14 @@
+[Unit]
+Description=Photo Frame x11vnc for Xvfb :99
+After=photo-frame-vnc.service
+
+[Service]
+Type=simple
+User=__FRAME_USER__
+ExecStart=__X11VNC_BIN__ -display :99 -rfbport __VNC_PORT__ -forever -shared -passwd __VNC_PASSWORD__ -o /tmp/x11vnc-photo-frame.log
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

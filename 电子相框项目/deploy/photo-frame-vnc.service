@@ -1,0 +1,14 @@
+[Unit]
+Description=Photo Frame Remote Preview Xvfb :99 (headless preview)
+After=photo-frame@__FRAME_USER__.service network-online.target
+
+[Service]
+Type=simple
+User=__FRAME_USER__
+ExecStart=__XVFB_BIN__ :99 -screen 0 1024x600x24 -nolisten tcp
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -24,9 +24,13 @@ export function UploadDialog({ open, onOpenChange, albums, currentAlbum, onUploa
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  const isImageFile = (file: File) => /\.(jpe?g|png|webp|gif)$/i.test(file.name) || file.type.startsWith('image/')
+  const allImages = files.length > 0 && files.every(isImageFile)
+
   const addFiles = (incoming: FileList | File[]) => {
-    const accepted = Array.from(incoming).filter((file) => /\.(jpe?g|png|webp|gif)$/i.test(file.name))
-    if (accepted.length !== incoming.length) toast.warning('已跳过扩展名不受支持的文件')
+    const list = Array.from(incoming)
+    const accepted = list.filter((file) => !/\.(exe|bat|cmd|com|msi|ps1|sh|scr|dll|lnk|vbs|jar)$/i.test(file.name) && file.size > 0)
+    if (accepted.length !== list.length) toast.warning('已跳过可执行脚本或空文件')
     setFiles((previous) => [...previous, ...accepted].slice(0, 200))
   }
 
@@ -40,7 +44,7 @@ export function UploadDialog({ open, onOpenChange, albums, currentAlbum, onUploa
     setProgress(0)
     try {
       const result = await uploadPhotos(files, album, setProgress)
-      const message = `成功导入 ${result.imported.length} 张照片`
+      const message = allImages ? `成功导入 ${result.imported.length} 张照片` : `成功上传 ${result.imported.length} 项内容`
       if (result.failed.length) {
         toast.warning(`${message}，${result.failed.length} 项失败`, {
           description: result.failed.slice(0, 3).map((item) => `${item.name}：${item.error}`).join('\n'),
@@ -61,7 +65,7 @@ export function UploadDialog({ open, onOpenChange, albums, currentAlbum, onUploa
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>导入照片</DialogTitle>
-          <DialogDescription>照片只保存在本地。支持 JPEG、PNG、WebP、GIF，单张最大 20MB，单批最多 200 张。</DialogDescription>
+          <DialogDescription>内容只保存在本地。支持 JPEG、PNG、WebP、GIF（单张最大 20MB），也支持 PDF、压缩包等非图片文件（默认单文件 200MB），单批最多 200 个。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
           <label className="text-sm font-medium">导入到相册</label>
@@ -79,10 +83,10 @@ export function UploadDialog({ open, onOpenChange, albums, currentAlbum, onUploa
           onDrop={(event) => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files) }}
         >
           <CloudUpload size={34} />
-          <p className="font-medium">拖放照片到这里</p>
-          <p className="text-sm text-muted-foreground">或者从手机、电脑中选择</p>
-          <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={uploading}>选择照片</Button>
-          <input ref={inputRef} className="hidden" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.gif" onChange={(event) => event.target.files && addFiles(event.target.files)} />
+          <p className="font-medium">拖放照片或文件到这里</p>
+          <p className="text-sm text-muted-foreground">非图片文件会归入相册文件列表，不会打断照片轮播</p>
+          <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={uploading}>选择文件</Button>
+          <input ref={inputRef} className="hidden" type="file" multiple onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = '' }} />
         </div>
         {files.length > 0 && (
           <div className="max-h-44 space-y-2 overflow-y-auto rounded-lg border p-3">
@@ -100,7 +104,7 @@ export function UploadDialog({ open, onOpenChange, albums, currentAlbum, onUploa
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={uploading}>取消</Button>
           <Button onClick={submit} disabled={!files.length || uploading}>
-            {uploading && <LoaderCircle className="animate-spin" />}导入 {files.length || ''} 张照片
+            {uploading && <LoaderCircle className="animate-spin" />}{allImages || !files.length ? `导入 ${files.length || ''} 张照片` : `导入 ${files.length} 个文件`}
           </Button>
         </DialogFooter>
       </DialogContent>

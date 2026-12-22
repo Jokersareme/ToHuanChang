@@ -8,7 +8,12 @@ Type=simple
 User=%i
 PAMName=login
 Environment=XDG_SESSION_TYPE=wayland
-ExecStart=/usr/bin/cage -- /usr/bin/chromium \
+Environment=LIBSEAT_BACKEND=logind
+EnvironmentFile=-/home/%i/photo-frame/app/.env
+TTYPath=/dev/tty2
+StandardInput=tty
+StandardOutput=journal
+ExecStart=/bin/sh -c 'exec /usr/bin/cage -- /usr/bin/chromium \
   --kiosk \
   --touch-events=enabled \
   --overscroll-history-navigation=0 \
@@ -19,9 +24,10 @@ ExecStart=/usr/bin/cage -- /usr/bin/chromium \
   --disable-features=Translate \
   --autoplay-policy=no-user-gesture-required \
   --disk-cache-size=8388608 \
-  http://127.0.0.1:7100/display
+  "${FRAME_DISPLAY_URL:-http://127.0.0.1:${PORT:-7100}/display}"'
 Restart=on-failure
 RestartSec=5
+TimeoutStopSec=10
 
 [Install]
 WantedBy=multi-user.target

@@ -10,6 +10,8 @@ export function resolveConfig(overrides = {}) {
   return {
     dataDir,
     photoRoot,
+    fileRoot: path.join(dataDir, 'files'),
+    musicDir: path.resolve(overrides.musicDir || process.env.MUSIC_STORAGE_DIR || path.join(dataDir, 'music')),
     trashDir: path.join(dataDir, 'trash'),
     thumbDir: path.join(dataDir, 'thumbs'),
     tempDir: path.join(dataDir, 'tmp'),
@@ -17,10 +19,13 @@ export function resolveConfig(overrides = {}) {
     seedSamples: overrides.seedSamples ?? process.env.SEED_SAMPLES !== '0',
     samplesDir: path.resolve(APP_ROOT, '../素材/测试相册'),
     picframeUrl: (overrides.picframeUrl ?? process.env.PICFRAME_URL ?? '').replace(/\/+$/, ''),
+    publicUrl: (overrides.publicUrl ?? process.env.FRAME_PUBLIC_URL ?? '').replace(/\/+$/, ''),
+    uploadUrl: (overrides.uploadUrl ?? process.env.FRAME_UPLOAD_URL ?? '').replace(/\/+$/, ''),
     picframeUser: process.env.PICFRAME_USER || '',
     picframePassword: process.env.PICFRAME_PASSWORD || '',
     appUser: process.env.APP_USER || '',
     appPassword: process.env.APP_PASSWORD || '',
     maxUploadMb: Number(process.env.MAX_UPLOAD_MB || 20),
+    maxMusicMb: Number(process.env.MAX_MUSIC_UPLOAD_MB || 50),
   }
 }

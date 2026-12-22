@@ -8,8 +8,21 @@ export interface Photo {
   height: number
   createdAt: string
   deletedAt: string | null
+  kind?: 'image'
   imageUrl: string
   thumbnailUrl: string
+}
+
+export interface StoredFile {
+  id: string
+  originalName: string
+  album: string
+  size: number
+  mime: string
+  kind: 'file'
+  createdAt: string
+  deletedAt: string | null
+  downloadUrl: string
 }
 
 export interface PlaybackState {
@@ -37,15 +50,47 @@ export interface Album {
   count: number
 }
 
+export type MusicOrder = 'sequential' | 'random' | 'single'
+
+export interface MusicTrack {
+  id: string
+  title: string
+  originalName: string
+  size: number
+  mime: string
+  duration: number | null
+  createdAt: string
+  kind: 'music'
+  streamUrl: string
+}
+
+export interface MusicState {
+  order: MusicOrder
+  isPlaying: boolean
+  currentTrackId: string | null
+  volume: number
+  updatedAt: string
+}
+
 export interface FrameState {
   photos: Photo[]
   trash: Photo[]
+  files: StoredFile[]
+  fileTrash: StoredFile[]
+  musicTracks: MusicTrack[]
+  music: MusicState
   albums: Album[]
   playback: PlaybackState
   runtime: RuntimeState
 }
 
+export interface NetworkInfo {
+  urls: string[]
+  uploadUrls: string[]
+  configured?: boolean
+}
+
 export interface UploadResult {
-  imported: Photo[]
+  imported: Array<{ id: string; originalName: string; kind?: string }>
   failed: Array<{ name: string; error: string }>
 }

@@ -10,9 +10,11 @@ import {
   LoaderCircle,
   Menu,
   Monitor,
+  Music,
   Pause,
   Play,
   Plus,
+  QrCode,
   Search,
   Trash2,
   Upload,
@@ -27,7 +29,10 @@ import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PhotoCard } from '@/components/PhotoCard'
+import { FileCard } from '@/components/FileCard'
+import { UploadQrCode } from '@/components/UploadQrCode'
 import { UploadDialog } from '@/components/UploadDialog'
+import { MusicLibrary } from '@/components/MusicLibrary'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
 import { useFrameState } from '@/hooks/useFrameState'
@@ -35,12 +40,14 @@ import type { PlaybackState, Photo } from '@/types'
 
 const ALL_PHOTOS = '全部照片'
 const TRASH = '回收站'
+const MUSIC_LIBRARY = '音乐库'
 
 export default function Home() {
   const { state, setState, refresh, error, live } = useFrameState()
   const [selectedAlbum, setSelectedAlbum] = useState('测试相册')
   const [search, setSearch] = useState('')
   const [uploadOpen, setUploadOpen] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
   const [albumOpen, setAlbumOpen] = useState(false)
   const [newAlbum, setNewAlbum] = useState('')
   const [navigationOpen, setNavigationOpen] = useState(false)
@@ -54,6 +61,19 @@ export default function Home() {
     const query = search.trim().toLocaleLowerCase('zh-CN')
     return source
       .filter((photo) => !query || `${photo.originalName} ${photo.album}`.toLocaleLowerCase('zh-CN').includes(query))
+      .sort((a, b) => a.originalName.localeCompare(b.originalName, 'zh-CN', { numeric: true }))
+  }, [state, selectedAlbum, search])
+
+  const files = useMemo(() => {
+    if (!state) return []
+    const allFiles = state.files || []
+    const allFileTrash = state.fileTrash || []
+    const source = selectedAlbum === TRASH
+      ? allFileTrash
+      : allFiles.filter((item) => selectedAlbum === ALL_PHOTOS || item.album === selectedAlbum)
+    const query = search.trim().toLocaleLowerCase('zh-CN')
+    return source
+      .filter((item) => !query || `${item.originalName} ${item.album}`.toLocaleLowerCase('zh-CN').includes(query))
       .sort((a, b) => a.originalName.localeCompare(b.originalName, 'zh-CN', { numeric: true }))
   }, [state, selectedAlbum, search])
 
@@ -145,8 +165,11 @@ export default function Home() {
 
         <nav className="album-navigation mt-4" aria-label="系统导航">
           <p className="navigation-label">管理</p>
+          <button className={selectedAlbum === MUSIC_LIBRARY ? 'active' : ''} onClick={() => { setSelectedAlbum(MUSIC_LIBRARY); setNavigationOpen(false) }} data-testid="nav-music">
+            <Music size={17} /><span>{MUSIC_LIBRARY}</span><em>{state.musicTracks?.length || 0}</em>
+          </button>
           <button className={selectedAlbum === TRASH ? 'active' : ''} onClick={() => { setSelectedAlbum(TRASH); setNavigationOpen(false) }}>
-            <Trash2 size={17} /><span>{TRASH}</span><em>{state.trash.length}</em>
+            <Trash2 size={17} /><span>{TRASH}</span><em>{state.trash.length + (state.fileTrash?.length || 0)}</em>
           </button>
         </nav>
 
@@ -166,15 +189,20 @@ export default function Home() {
           <button className="mobile-menu" onClick={() => setNavigationOpen(true)} aria-label="打开导航"><Menu size={22} /></button>
           <div className="topbar-title">
             <h1>{selectedAlbum}</h1>
-            <p>{selectedAlbum === TRASH ? '照片仍可恢复，永久删除前请再次确认' : `共 ${photos.length} 张照片 · 已选择 ${selectedIds.length} 张`}</p>
+            <p>{selectedAlbum === MUSIC_LIBRARY ? `共 ${state.musicTracks.length} 首本地音乐 · 支持网页上传与扫码上传` : selectedAlbum === TRASH ? '内容仍可恢复，永久删除前请再次确认' : files.length ? `共 ${photos.length} 张照片、${files.length} 个文件 · 已选择 ${selectedIds.length} 张` : `共 ${photos.length} 张照片 · 已选择 ${selectedIds.length} 张`}</p>
           </div>
           <div className="topbar-actions">
-            <Button variant="outline" onClick={() => setUploadOpen(true)}><Upload size={16} /><span className="hidden sm:inline">导入</span></Button>
+            <Button variant="outline" onClick={() => setQrOpen(true)}><QrCode size={16} /><span className="hidden md:inline">扫码上传</span></Button>
+            {selectedAlbum !== MUSIC_LIBRARY && <Button variant="outline" onClick={() => setUploadOpen(true)}><Upload size={16} /><span className="hidden sm:inline">导入</span></Button>}
             <a href="/display" target="_blank" rel="noreferrer" className="button-primary"><Monitor size={17} /><span>打开全屏相框</span></a>
           </div>
         </header>
 
         <main className="content-area">
+          {selectedAlbum === MUSIC_LIBRARY ? (
+            <MusicLibrary state={state} setState={setState} onRefresh={refresh} />
+          ) : (
+          <>
           <section className="library-toolbar">
             <div className="search-box"><Search size={17} /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索当前照片库" aria-label="搜索照片" />{search && <button onClick={() => setSearch('')} aria-label="清空搜索"><X size={15} /></button>}</div>
             {selectedAlbum !== TRASH && (
@@ -185,26 +213,48 @@ export default function Home() {
             )}
           </section>
 
-          {photos.length ? (
-            <section className="photo-grid" aria-label={`${selectedAlbum}照片列表`}>
-              {photos.map((photo) => (
-                <PhotoCard
-                  key={photo.id}
-                  photo={photo}
-                  selected={selectedIds.includes(photo.id)}
-                  trashed={selectedAlbum === TRASH}
-                  onSelect={() => void selectPhoto(photo)}
-                  onDisplay={() => void run(async () => updatePlayback(await api.display(photo.id)), `正在展示：${photo.originalName}`)}
-                  onTrash={() => void run(async () => { await api.trash(photo.id); await refresh() }, '已移入回收站')}
-                  onRestore={() => void run(async () => { await api.restore(photo.id); await refresh() }, '照片已恢复')}
-                  onPurge={() => {
-                    if (window.confirm(`永久删除“${photo.originalName}”？此操作无法撤销。`)) {
-                      void run(async () => { await api.purge(photo.id); await refresh() }, '照片已永久删除')
-                    }
-                  }}
-                />
-              ))}
-            </section>
+          {photos.length || files.length ? (
+            <>
+              {photos.length > 0 && (
+                <section className="photo-grid" aria-label={`${selectedAlbum}照片列表`}>
+                  {photos.map((photo) => (
+                    <PhotoCard
+                      key={photo.id}
+                      photo={photo}
+                      selected={selectedIds.includes(photo.id)}
+                      trashed={selectedAlbum === TRASH}
+                      onSelect={() => void selectPhoto(photo)}
+                      onDisplay={() => void run(async () => updatePlayback(await api.display(photo.id)), `正在展示：${photo.originalName}`)}
+                      onTrash={() => void run(async () => { await api.trash(photo.id); await refresh() }, '已移入回收站')}
+                      onRestore={() => void run(async () => { await api.restore(photo.id); await refresh() }, '照片已恢复')}
+                      onPurge={() => {
+                        if (window.confirm(`永久删除“${photo.originalName}”？此操作无法撤销。`)) {
+                          void run(async () => { await api.purge(photo.id); await refresh() }, '照片已永久删除')
+                        }
+                      }}
+                    />
+                  ))}
+                </section>
+              )}
+              {files.length > 0 && (
+                <section className={`file-grid ${photos.length ? 'mt-6' : ''}`} aria-label={`${selectedAlbum}文件列表`}>
+                  {files.map((item) => (
+                    <FileCard
+                      key={item.id}
+                      item={item}
+                      trashed={selectedAlbum === TRASH}
+                      onTrash={() => void run(async () => { await api.trashFile(item.id); await refresh() }, '文件已移入回收站')}
+                      onRestore={() => void run(async () => { await api.restoreFile(item.id); await refresh() }, '文件已恢复')}
+                      onPurge={() => {
+                        if (window.confirm(`永久删除文件“${item.originalName}”？此操作无法撤销。`)) {
+                          void run(async () => { await api.purgeFile(item.id); await refresh() }, '文件已永久删除')
+                        }
+                      }}
+                    />
+                  ))}
+                </section>
+              )}
+            </>
           ) : (
             <section className="empty-library">
               <div><FolderPlus size={30} /></div>
@@ -213,9 +263,11 @@ export default function Home() {
               {!search && selectedAlbum !== TRASH && <Button onClick={() => setUploadOpen(true)}><Upload size={16} />导入第一张照片</Button>}
             </section>
           )}
+          </>
+          )}
         </main>
 
-        {selectedAlbum !== TRASH && (
+        {selectedAlbum !== TRASH && selectedAlbum !== MUSIC_LIBRARY && (
           <footer className="playback-dock">
             <div className="now-playing">
               <div className="now-playing-thumb">{currentPhoto ? <img src={currentPhoto.thumbnailUrl} alt="" /> : <ImageIcon size={20} />}</div>
@@ -254,9 +306,16 @@ export default function Home() {
         open={uploadOpen}
         onOpenChange={setUploadOpen}
         albums={state.albums}
-        currentAlbum={selectedAlbum === ALL_PHOTOS || selectedAlbum === TRASH ? '收藏' : selectedAlbum}
+        currentAlbum={selectedAlbum === ALL_PHOTOS || selectedAlbum === TRASH || selectedAlbum === MUSIC_LIBRARY ? '收藏' : selectedAlbum}
         onUploaded={refresh}
       />
+
+      <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+        <DialogContent className="sm:max-w-sm qr-dialog-content">
+          <DialogHeader><DialogTitle>手机扫码上传</DialogTitle><DialogDescription>无需数据线或第三方网盘，照片和文件存进相册，音频自动进音乐库。</DialogDescription></DialogHeader>
+          <UploadQrCode size={210} />
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={albumOpen} onOpenChange={setAlbumOpen}>
         <DialogContent className="sm:max-w-md">

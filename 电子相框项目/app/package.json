@@ -12,6 +12,7 @@
     "test": "node --test server/tests/*.test.mjs",
     "test:e2e": "playwright test",
     "import": "node server/import-cli.mjs",
+    "import:music": "node server/music-import-cli.mjs",
     "lint": "eslint ."
   },
   "dependencies": {
@@ -53,6 +54,7 @@
     "lucide-react": "^0.562.0",
     "multer": "^2.0.2",
     "next-themes": "^0.4.6",
+    "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-day-picker": "^9.13.0",
     "react-dom": "^19.2.0",
@@ -70,6 +72,7 @@
     "@eslint/js": "^9.39.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^24.10.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
