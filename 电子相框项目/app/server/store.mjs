@@ -43,6 +43,7 @@ function initialDatabase() {
       order: 'sequential',
       isPlaying: false,
       currentTrackId: null,
+      playlistIds: [],
       volume: 60,
       updatedAt: new Date().toISOString(),
     },
@@ -64,6 +65,7 @@ export class PhotoStore extends EventEmitter {
     this.config = config
     this.db = initialDatabase()
     this.writeQueue = Promise.resolve()
+    this.cacheBuilds = new Map()
   }
 
   async init() {
@@ -73,6 +75,7 @@ export class PhotoStore extends EventEmitter {
       fs.mkdir(this.config.musicDir, { recursive: true }),
       fs.mkdir(this.config.trashDir, { recursive: true }),
       fs.mkdir(this.config.thumbDir, { recursive: true }),
+      fs.mkdir(this.config.displayCacheDir, { recursive: true }),
       fs.mkdir(this.config.tempDir, { recursive: true }),
     ])
 
@@ -83,6 +86,9 @@ export class PhotoStore extends EventEmitter {
       this.db.files = Array.isArray(this.db.files) ? this.db.files : []
       this.db.musicTracks = Array.isArray(this.db.musicTracks) ? this.db.musicTracks : []
       this.db.music = { ...initialDatabase().music, ...(saved.music || {}) }
+      if (!Array.isArray(saved.music?.playlistIds)) {
+        this.db.music.playlistIds = this.db.musicTracks.map((track) => track.id)
+      }
       this.db.playback = { ...initialDatabase().playback, ...saved.playback }
     } catch (error) {
       if (error.code !== 'ENOENT') {
@@ -126,6 +132,42 @@ export class PhotoStore extends EventEmitter {
 
   photoPath(photo) {
     return path.join(this.config.photoRoot, photo.album, photo.storedName)
+  }
+
+  ensureDisplayImage(photo, variant = 'display') {
+    const target = path.join(this.config.displayCacheDir, variant === 'backdrop' ? `${photo.id}-bg.jpg` : `${photo.id}.jpg`)
+    if (this.cacheBuilds.has(target)) return this.cacheBuilds.get(target)
+    const build = this.buildDisplayImage(photo, variant, target)
+      .finally(() => this.cacheBuilds.delete(target))
+    this.cacheBuilds.set(target, build)
+    return build
+  }
+
+  async buildDisplayImage(photo, variant, target) {
+    const source = photo.deletedAt
+      ? path.join(this.config.trashDir, photo.trashName)
+      : this.photoPath(photo)
+    try {
+      const [sourceStat, cacheStat] = await Promise.all([fs.stat(source), fs.stat(target)])
+      if (cacheStat.mtimeMs >= sourceStat.mtimeMs) return target
+    } catch {
+      // Missing cache (or source) falls through to rebuild / sharp error.
+    }
+    const pipeline = sharp(source, { limitInputPixels: 50_000_000, animated: false }).rotate()
+    if (variant === 'backdrop') {
+      await pipeline
+        .resize(96, 56, { fit: 'cover' })
+        .blur(4)
+        .modulate({ brightness: 0.55, saturation: 1.25 })
+        .jpeg({ quality: 72 })
+        .toFile(target)
+    } else {
+      await pipeline
+        .resize({ width: 1280, height: 1200, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 82 })
+        .toFile(target)
+    }
+    return target
   }
 
   async createAlbum(value) {
@@ -228,6 +270,8 @@ export class PhotoStore extends EventEmitter {
     if (!photo.deletedAt || !photo.trashName) throw Object.assign(new Error('只能永久删除回收站中的照片'), { status: 409 })
     await fs.unlink(path.join(this.config.trashDir, photo.trashName))
     await fs.unlink(path.join(this.config.thumbDir, `${id}.jpg`)).catch(() => {})
+    await fs.unlink(path.join(this.config.displayCacheDir, `${id}.jpg`)).catch(() => {})
+    await fs.unlink(path.join(this.config.displayCacheDir, `${id}-bg.jpg`)).catch(() => {})
     this.db.photos = this.db.photos.filter((item) => item.id !== id)
     await this.persist()
   }
@@ -395,6 +439,8 @@ export class PhotoStore extends EventEmitter {
       createdAt: new Date().toISOString(),
     }
     this.db.musicTracks.push(track)
+    if (!Array.isArray(this.db.music.playlistIds)) this.db.music.playlistIds = []
+    if (!this.db.music.playlistIds.includes(id)) this.db.music.playlistIds.push(id)
     if (!this.db.music.currentTrackId) this.db.music.currentTrackId = id
     await this.persist()
     return track
@@ -426,6 +472,7 @@ export class PhotoStore extends EventEmitter {
     })
     this.db.musicTracks = this.db.musicTracks.filter((entry) => entry.id !== id)
     const music = this.db.music
+    if (Array.isArray(music.playlistIds)) music.playlistIds = music.playlistIds.filter((trackId) => trackId !== id)
     if (music.currentTrackId === id) {
       if (!this.db.musicTracks.length) {
         music.currentTrackId = null

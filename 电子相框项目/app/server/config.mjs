@@ -14,6 +14,7 @@ export function resolveConfig(overrides = {}) {
     musicDir: path.resolve(overrides.musicDir || process.env.MUSIC_STORAGE_DIR || path.join(dataDir, 'music')),
     trashDir: path.join(dataDir, 'trash'),
     thumbDir: path.join(dataDir, 'thumbs'),
+    displayCacheDir: path.join(dataDir, 'display_cache'),
     tempDir: path.join(dataDir, 'tmp'),
     dbPath: path.join(dataDir, 'db.json'),
     seedSamples: overrides.seedSamples ?? process.env.SEED_SAMPLES !== '0',

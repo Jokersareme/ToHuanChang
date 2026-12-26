@@ -20,6 +20,8 @@ function publicPhoto(photo) {
     trashName: undefined,
     kind: 'image',
     imageUrl: `/media/photos/${photo.id}`,
+    displayUrl: `/media/display/${photo.id}`,
+    backdropUrl: `/media/backdrop/${photo.id}`,
     thumbnailUrl: `/media/thumbs/${photo.id}.jpg`,
   }
 }
@@ -166,6 +168,18 @@ export async function createApplication(overrides = {}) {
       ? path.join(config.trashDir, photo.trashName)
       : store.photoPath(photo)
     response.sendFile(file)
+  }))
+
+  app.get('/media/display/:id', asyncRoute(async (request, response) => {
+    const photo = store.getPhoto(request.params.id, true)
+    const file = await store.ensureDisplayImage(photo, 'display')
+    response.sendFile(file, { maxAge: '1h' })
+  }))
+
+  app.get('/media/backdrop/:id', asyncRoute(async (request, response) => {
+    const photo = store.getPhoto(request.params.id, true)
+    const file = await store.ensureDisplayImage(photo, 'backdrop')
+    response.sendFile(file, { maxAge: '1h' })
   }))
 
   app.get('/media/thumbs/:file', asyncRoute(async (request, response) => {

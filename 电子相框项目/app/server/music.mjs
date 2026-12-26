@@ -53,19 +53,49 @@ export class MusicController {
     this.state.updatedAt = new Date().toISOString()
   }
 
+  validPlaylist(ids) {
+    const active = new Set(this.store.db.musicTracks.map((track) => track.id))
+    return [...new Set(ids)].filter((id) => typeof id === 'string' && active.has(id))
+  }
+
+  poolTracks() {
+    const playlist = new Set(this.state.playlistIds)
+    return this.store.db.musicTracks.filter((track) => playlist.has(track.id))
+  }
+
   sanitize() {
     const tracks = this.store.db.musicTracks
+    if (!Array.isArray(this.state.playlistIds)) {
+      this.state.playlistIds = tracks.map((track) => track.id)
+    }
+    const validPlaylist = this.validPlaylist(this.state.playlistIds)
+    const changedPlaylist = validPlaylist.length !== this.state.playlistIds.length
+      || validPlaylist.some((id, index) => id !== this.state.playlistIds[index])
+    this.state.playlistIds = validPlaylist
+
     if (!tracks.length) {
-      const changed = this.state.isPlaying !== false || this.state.currentTrackId !== null
+      const changed = changedPlaylist || this.state.isPlaying !== false || this.state.currentTrackId !== null
       this.state.isPlaying = false
       this.state.currentTrackId = null
       return changed
     }
-    if (!tracks.some((track) => track.id === this.state.currentTrackId)) {
-      this.state.currentTrackId = tracks[0].id
+
+    const pool = this.poolTracks()
+    if (!pool.length) {
+      const changed = changedPlaylist || this.state.isPlaying !== false
+      this.state.isPlaying = false
+      if (!tracks.some((track) => track.id === this.state.currentTrackId)) {
+        this.state.currentTrackId = tracks[0].id
+        return true
+      }
+      return changed
+    }
+
+    if (!pool.some((track) => track.id === this.state.currentTrackId)) {
+      this.state.currentTrackId = pool[0].id
       return true
     }
-    return false
+    return changedPlaylist
   }
 
   async start() {
@@ -80,12 +110,16 @@ export class MusicController {
     if (trackId !== undefined && trackId !== null) {
       if (typeof trackId !== 'string') throw Object.assign(new Error('trackId 必须是字符串'), { status: 400 })
       this.store.getMusicTrack(trackId)
+      if (!this.state.playlistIds.includes(trackId)) this.state.playlistIds.push(trackId)
       this.state.currentTrackId = trackId
     }
     if (this.store.db.musicTracks.length === 0) {
       throw Object.assign(new Error('音乐库为空，请先上传本地音乐'), { status: 400 })
     }
     this.sanitize()
+    if (!this.poolTracks().length) {
+      throw Object.assign(new Error('播放列表为空，请先勾选要播放的音乐'), { status: 400 })
+    }
     this.state.isPlaying = true
     this.touch()
     await this.store.persist()
@@ -100,7 +134,7 @@ export class MusicController {
   }
 
   async next(direction = 1) {
-    const tracks = this.store.db.musicTracks
+    const tracks = this.poolTracks()
     if (!tracks.length) throw Object.assign(new Error('音乐库为空，请先上传本地音乐'), { status: 400 })
 
     let nextId
@@ -141,6 +175,10 @@ export class MusicController {
         throw Object.assign(new Error('音量须为 0～100 的整数'), { status: 400 })
       }
       this.state.volume = volume
+    }
+    if (patch.playlistIds !== undefined) {
+      if (!Array.isArray(patch.playlistIds)) throw Object.assign(new Error('playlistIds 必须是数组'), { status: 400 })
+      this.state.playlistIds = this.validPlaylist(patch.playlistIds)
     }
     if (patch.currentTrackId !== undefined && patch.currentTrackId !== null) {
       this.store.getMusicTrack(patch.currentTrackId)

@@ -10,6 +10,8 @@ export interface Photo {
   deletedAt: string | null
   kind?: 'image'
   imageUrl: string
+  displayUrl: string
+  backdropUrl: string
   thumbnailUrl: string
 }
 
@@ -68,6 +70,7 @@ export interface MusicState {
   order: MusicOrder
   isPlaying: boolean
   currentTrackId: string | null
+  playlistIds: string[]
   volume: number
   updatedAt: string
 }

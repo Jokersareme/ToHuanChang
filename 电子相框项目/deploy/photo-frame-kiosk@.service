@@ -21,7 +21,12 @@ ExecStart=/bin/sh -c 'exec /usr/bin/cage -- /usr/bin/chromium \
   --noerrdialogs \
   --disable-infobars \
   --disable-session-crashed-bubble \
-  --disable-features=Translate \
+  --disable-features=Translate,PaintHolding \
+  --disable-background-networking \
+  --disable-component-update \
+  --disable-sync \
+  --disable-default-apps \
+  --renderer-process-limit=2 \
   --autoplay-policy=no-user-gesture-required \
   --disk-cache-size=8388608 \
   "${FRAME_DISPLAY_URL:-http://127.0.0.1:${PORT:-7100}/display}"'

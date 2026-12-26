@@ -210,7 +210,7 @@ export function DisplayMusic({ open, onOpenChange, state, setState, onWake, show
               </div>
               <div className="music-now-meta">
                 <strong title={currentTrack?.title}>{currentTrack?.title || '暂无音乐'}</strong>
-                <span>{currentTrack ? `${currentTrack.originalName.split('.').pop()?.toUpperCase()} · ${tracks.length} 首本地音乐` : '上传本地音乐后开始播放'}</span>
+                <span>{currentTrack ? `${currentTrack.originalName.split('.').pop()?.toUpperCase()} · 播放列表 ${music?.playlistIds?.length ?? tracks.length}/${tracks.length} 首` : '上传本地音乐后开始播放'}</span>
               </div>
               {isPlaying && (
                 <span className="music-eq" aria-label="正在播放" title="正在播放"><i /><i /><i /></span>
